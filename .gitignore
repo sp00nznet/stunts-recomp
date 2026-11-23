@@ -1,0 +1,6 @@
+game/
+work/
+build*/
+saves/
+screenshots/
+*.log
