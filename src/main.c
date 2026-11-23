@@ -93,7 +93,7 @@ int main(int argc, char **argv)
     }
     if (!g_opt.datadir) { snprintf(data, sizeof data, "game"); g_opt.datadir = data; }
     if (!g_opt.savedir) { snprintf(save, sizeof save, "saves/%s", g_game_id); g_opt.savedir = save; }
-    g_opt.args = tail;
+    g_opt.args = tail[0] ? tail : "/sad";      /* default: AdLib sound (AD15.DRV), as SETUP picks for a Sound Blaster */
     if (!hires_set) g_opt.hires = -1;
     mkdirs(g_opt.savedir);
 

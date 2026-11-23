@@ -47,6 +47,7 @@ GAMES = {
 # lifted C (relocated segment immediates), so the runtime must agree:
 # src/dos.c LOAD_SEG.
 PSP_SEG = 0x0100
+DRIVER_SEG = 0x3C88    # where AD15.DRV is loaded (see main)
 LOAD_SEG = PSP_SEG + 0x10
 
 NL = chr(10)
@@ -823,7 +824,13 @@ def main():
     # Code the game unpacked at run time and the host captured
     # (pcrecomp runtime/recomp16/codeblob.h): each blob is a code segment of
     # its own at a virtual paragraph, entered at the offsets it was called at.
-    blobs, live = codeblob16.load(os.path.join(work, 'blobs'), live)
+    # The AdLib driver: the game reads AD15.DRV whole into its heap and far
+    # calls its jump table. It lands at 3C88:0000 on this machine model every
+    # time, so it is lifted from the file rather than captured at run time.
+    bd = os.path.join(work, 'blobs'); os.makedirs(bd, exist_ok=True)
+    drv = open(os.path.join(ROOT, 'game', 'AD15.DRV'), 'rb').read()
+    open(os.path.join(bd, f'{DRIVER_SEG:04X}.bin'), 'wb').write(drv + b'\xC3' *(0x10000 - len(drv)))  # ret: nothing decodes past the file
+    blobs, live = codeblob16.load(bd, live)
     extra = set()
     for seg, off in live:
         if 0 <= seg - LOAD_SEG < 0x10000:

@@ -207,7 +207,18 @@ static void keys_due(void)
  *
  * Each finished step is logged as "[route] ..."; a step that makes no progress
  * for 4 s is logged as stuck and skipped. */
-int hires_player(double *x, double *y, int *angle);
+/* The player's car (Stunts, MCGA build, DGROUP 2B77): position as 16.16
+ * track tiles, X (track row) at 8E76, Z (track column) at 8E7E, heading at
+ * 8E8E in 1/1024 turns, counterclockwise from +Z. Read only, for --route. */
+static int stunts_car(double *x, double *y, int *angle)
+{
+    uint16_t ds = (uint16_t)(g_load_seg + 0x2B77);
+    int32_t X = (int32_t)(mem_read16(&g_cpu, ds, 0x8E76) | (uint32_t)mem_read16(&g_cpu, ds, 0x8E78) << 16);
+    int32_t Z = (int32_t)(mem_read16(&g_cpu, ds, 0x8E7E) | (uint32_t)mem_read16(&g_cpu, ds, 0x8E80) << 16);
+    *x = Z / 65536.0; *y = X / 65536.0;
+    *angle = (int)((mem_read16(&g_cpu, ds, 0x8E8E) & 1023) * 360 / 1024);
+    return 1;
+}
 
 typedef struct { char op; double a, b; int k; } RouteStep;
 static RouteStep route[128];
@@ -266,9 +277,15 @@ static void route_next(const char *how, double x, double y, int ang)
 static void route_due(void)
 {
     uint64_t now = pit_now();
+    static uint64_t tele;
+    if (getenv("STUNTS_TELEMETRY") && now >= tele) {      /* the car every half second */
+        double x, y; int a; stunts_car(&x, &y, &a);
+        fprintf(stderr, "[car] t=%.1f col %.2f row %.2f heading %d\n", now / (double)PIT_HZ, x, y, a);
+        tele = now + PIT_HZ / 2;
+    }
     if (route_i >= nroute || now < route_at) return;
     double x, y; int ang;
-    if (!hires_player(&x, &y, &ang)) return;
+    if (!stunts_car(&x, &y, &ang)) return;
     if (!step_at) { step_at = now; step_best = 1e9; step_best_at = now; }
     const RouteStep *s = &route[route_i];
     double ms = (double)(now - step_at) * 1000 / PIT_HZ;
@@ -283,16 +300,15 @@ static void route_due(void)
     double want = s->op == 'f' ? s->a : atan2(y - s->b, s->a - x) * 180 / M_PI;
     double err = fmod(want - ang + 540.0, 360.0) - 180.0;
     double dist = s->op == 'g' ? hypot(s->a - x, s->b - y) : fabs(err);
-    double thr = s->op == 'f' ? 2 : 4;                 /* walking tolerates a little wander */
-    if (s->op == 'g' ? dist < 0.25 : fabs(err) <= thr) { route_next(s->op == 'g' ? "reached" : "faced", x, y, ang); return; }
+    double thr = s->op == 'f' ? 2 : 3;
+    if (s->op == 'g' ? dist < 0.6 : fabs(err) <= thr) { route_next(s->op == 'g' ? "reached" : "faced", x, y, ang); return; }
     if (dist < step_best - 0.05) { step_best = dist; step_best_at = now; }
     double stalled = (double)(now - step_best_at) * 1000 / PIT_HZ;
-    if (stalled > 4000) { route_next("STUCK", x, y, ang); return; }
-    /* a walk that stalls is usually at a closed door: try it, as a player would */
-    route_key(key_by_name("SPACE"), s->op == 'g' && stalled > 800 && stalled < 950);
+    if (stalled > 8000) { route_next("STUCK", x, y, ang); return; }
     route_key(left, err > thr);
     route_key(right, err < -thr);
-    route_key(up, s->op == 'g' && fabs(err) < 30);
+    route_key(up, s->op == 'g' && fabs(err) < 40);
+    route_key(key_by_name("DOWN"), s->op == 'g' && fabs(err) > 70);   /* brake into a hairpin */
 }
 
 /* ---- window ---------------------------------------------------------------- */
