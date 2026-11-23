@@ -676,7 +676,7 @@ void bios_int10(CPU *c)
 
 /* ---- INT 16h ------------------------------------------------------------- */
 
-void bios_int16(CPU *c)
+static void bios_int16_builtin(CPU *c)
 {
     uint16_t k;
     switch (c->ah) {
@@ -689,6 +689,15 @@ void bios_int16(CPU *c)
     case 0x02: c->al = g_cpu.mem[0x417]; break;
     default: break;
     }
+}
+
+/* The lifter turns `int 16h` into a direct call here; Stunts hooks INT 16h
+ * with its own keyboard buffer (fed by its INT 9 handler), so honour the IVT.
+ * ponytail: only 16h does this; 10h/21h/33h the same way if a game hooks them. */
+void bios_int16(CPU *c)
+{
+    if (((uint16_t *)(c->mem + 0x16 * 4))[1] != STUB_SEG) { call_vector(c, 0x16); recomp_tick(c); return; }
+    bios_int16_builtin(c);
 }
 
 /* ---- INT 33h mouse ----------------------------------------------------------- */
@@ -920,7 +929,7 @@ int bios_builtin(CPU *c, unsigned n)
     case 0x12: c->ax = 640; return 1;
     case 0x15:
         c->flags |= FLAG_CF; c->ah = 0x86; return 1;  /* no joystick BIOS, no extended services */
-    case 0x16: bios_int16(c); return 1;
+    case 0x16: bios_int16_builtin(c); return 1;
     case 0x1A:
         if (c->ah == 0) {
             c->dx = (uint16_t)(g_cpu.mem[0x46C] | g_cpu.mem[0x46D] << 8);
