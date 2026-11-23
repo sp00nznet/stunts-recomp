@@ -2,6 +2,6 @@ game/
 work/
 build*/
 saves/
-screenshots/
+/screenshots/
 *.log
 __pycache__/
