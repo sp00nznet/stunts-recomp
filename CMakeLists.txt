@@ -1,14 +1,10 @@
-# Wing Commander and Wing Commander II (DOS), statically recompiled.
+# Stunts (DOS, 1990), statically recompiled.
 #
-# Two executables, wingcommander and wingcommander2, each built only if its lifted C exists -- run
-# `py tools/lift.py wc1` first. The lifted C is generated from your own copy of the game and is
-# never committed; see README.
+# Run `py tools/lift.py` first (your own game files in game/); the lifted C goes
+# to work/stunts/gen and is never committed. Needs pcrecomp's `stunts` branch.
 #
-#   cmake -B build -G "Visual Studio 17 2022" -A x64
-#   cmake --build build --config Release
-#
-# Linux and macOS (gcc or clang, SDL2 for the window, sound and pad):
-#   cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build
+#   cmake -B build -A Win32 -DPCRECOMP_HOME=../pcrecomp
+#   cmake --build build --config Release --target stunts
 cmake_minimum_required(VERSION 3.20)
 project(stunts C CXX)
 
