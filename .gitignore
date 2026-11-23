@@ -4,3 +4,4 @@ build*/
 saves/
 screenshots/
 *.log
+__pycache__/
