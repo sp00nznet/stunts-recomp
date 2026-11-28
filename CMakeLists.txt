@@ -1,7 +1,7 @@
 # Stunts (DOS, 1990), statically recompiled.
 #
 # Run `py tools/lift.py` first (your own game files in game/); the lifted C goes
-# to work/stunts/gen and is never committed. Needs pcrecomp's `stunts` branch.
+# to work/stunts/gen and is never committed. Needs pcrecomp main (#209 or later).
 #
 #   cmake -B build -A Win32 -DPCRECOMP_HOME=../pcrecomp
 #   cmake --build build --config Release --target stunts

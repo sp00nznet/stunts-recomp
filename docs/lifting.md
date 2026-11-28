@@ -1,7 +1,7 @@
 # Lifting Stunts: what it took
 
-In the order it turned up. Everything generic went into pcrecomp (branch
-`stunts`).
+In the order it turned up. Everything generic went into pcrecomp (on main
+since pcrecomp#209).
 
 ## 1. There is no game executable
 
@@ -33,7 +33,7 @@ The game is MSC 5.1 medium model with the floating-point emulator (INT
 34h-3Dh). Its `strcpy` is `repnz movsw` / `repnz movsb`; F2 on a string move
 repeats exactly like F3, but lift16 emitted one move, so the driver name
 `pc15` became `pc1`. Fixed in pcrecomp lift16 (and the recomp16 CPU gained
-the `ret_ip` field its `iret` already wrote).
+the `ret_ip` field its `iret` already wrote): pcrecomp#209.
 
 ## 3. Jump tables without a bound
 

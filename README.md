@@ -13,7 +13,7 @@ a 1990 PC (DOS, MCGA/VGA, the timer, the keyboard, an OPL2) for it to run on.
 No DOSBox, no emulator.
 
 Built on the [pcrecomp](https://github.com/sp00nznet/pcrecomp) toolchain
-(branch `stunts`), whose 16-bit decoder and lifter do the work, no IDA. The
+(main, from pcrecomp#209), whose 16-bit decoder and lifter do the work, no IDA. The
 runtime comes from the
 [Wing Commander recomp](https://github.com/sp00nznet/wingcommander-recomp).
 
@@ -32,7 +32,6 @@ with C++*.
 
 ```
 git clone https://github.com/sp00nznet/pcrecomp ..\pcrecomp
-cd ..\pcrecomp && git checkout stunts && cd ..\stunts-recomp
 rem copy (or unzip) your game files into game\
 py tools\lift.py
 cmake -B build -A Win32 -DPCRECOMP_HOME=..\pcrecomp
