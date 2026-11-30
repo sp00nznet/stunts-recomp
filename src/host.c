@@ -16,30 +16,34 @@
 #include <mmsystem.h>
 #endif
 
-#define FRAME_MAX (3840 * 1200)                 /* 640x200 (21:9 and wider) at --hires 6 */
+#define FRAME_MAX HD_FRAME_MAX
 static uint32_t frame[FRAME_MAX];
 static uint32_t big[FRAME_MAX];
 static int fw = 320, fh = 200;
 static int scan_rows = 200;                     /* the CRT's rows behind the frame */
-static int hires_on;
-int hires_compose(uint32_t *out, int S, int *w, int *h);
-void hires_set_wide(double aspect);
-int hires_wide_cols(void);
-static double wide_aspect, frame_aspect = 4.0 / 3;   /* the chosen widescreen; this frame's shape */
-static int wide_on;
+static int hd_on;                               /* F10 */
+static int wide_cols;                           /* --widescreen: game columns each side */
+static double frame_aspect = 4.0 / 3;
+static int client_h(void);
 
-/* What is on screen now: the hi-res renderer's frame when it is on and the
- * game is in its 3D mode, the plain VGA picture otherwise. */
+/* The HD scale: --hires N, or enough for the window's picture height */
+static int hd_scale(void)
+{
+    int s = g_opt.hires > 0 ? g_opt.hires : (client_h() + 199) / 200;
+    return s < 1 ? 1 : s > HD_MAX ? HD_MAX : s;
+}
+
+/* What is on screen now: the 3D view at the output resolution when HD is on
+ * and the game shows one (src/hd3d.c), the plain VGA picture otherwise. */
 static void compose(void)
 {
-    if (hires_on && g_opt.hires > 0 && hires_compose(frame, g_opt.hires, &fw, &fh)) {
-        scan_rows = 200;
-        frame_aspect = 4.0 / 3 * fw / (320.0 * g_opt.hires);   /* 320 columns show at 4:3 */
-        return;
+    scan_rows = 200;
+    hd_set_wide(hd_on == 2 ? wide_cols : 0);
+    if (!(hd_on && hd_compose(frame, hd_scale(), &fw, &fh))) {
+        vga_compose(frame, &fw, &fh);
+        scan_rows = fh;
     }
-    vga_compose(frame, &fw, &fh);
-    scan_rows = fh;
-    frame_aspect = 4.0 / 3;
+    frame_aspect = fw * 5.0 / (fh * 6.0);       /* 320x200 shows at 4:3 */
 }
 
 /* ---- recording ------------------------------------------------------------ */
@@ -64,7 +68,7 @@ static int rec_w = 640, rec_h = 400;
 
 static void rec_open(void)
 {
-    if (g_opt.hires > 0) { rec_w = (320 + 2 * hires_wide_cols()) * g_opt.hires; rec_h = 200 * g_opt.hires; }
+    if (g_opt.hires > 0) { rec_w = 320 * hd_scale(); rec_h = 200 * hd_scale(); }
     snprintf(rec_vpath, sizeof rec_vpath, "%s.video.mp4", g_opt.record);
     snprintf(rec_apath, sizeof rec_apath, "%s.audio.wav", g_opt.record);
     char cmd[1200];
@@ -329,14 +333,8 @@ static void screenshot_key(void)
     }
 }
 
-/* F10: widescreen -> original -> hi-res 4:3 -> */
-static void cycle_view(void)
-{
-    if (hires_on && wide_on) { hires_on = 0; wide_on = 0; }
-    else if (!hires_on) hires_on = 1;
-    else wide_on = 1;
-    hires_set_wide(wide_on ? wide_aspect : 0);
-}
+/* F10: widescreen (when set) -> HD 4:3 -> the original 320x200 -> */
+static void cycle_view(void) { hd_on = hd_on == 2 ? 1 : hd_on == 1 ? 0 : wide_cols ? 2 : 1; }
 
 /* Display modes (F11 cycles, --display picks):
  *   sharp  4:3, nearest neighbour -- what a 1993 monitor's geometry was
@@ -378,7 +376,7 @@ static void fit(int cw, int ch, int *x, int *y, int *w, int *h)
         int k = cw / fw < ch / fh ? cw / fw : ch / fh;
         if (k < 1) k = 1;
         *w = fw * k; *h = fh * k;
-    } else {                                          /* sharp, crt: 4:3, or the widescreen's shape */
+    } else {                                          /* sharp, crt: 4:3 */
         *w = cw; *h = (int)(cw / frame_aspect);
         if (*h > ch) { *h = ch; *w = (int)(ch * frame_aspect); }
     }
@@ -408,6 +406,12 @@ static void pad_keys(uint32_t now)
 
 #ifdef _WIN32
 static HWND wnd;
+static int client_h(void)
+{
+    RECT r;
+    if (!wnd || !GetClientRect(wnd, &r)) return 200;
+    return r.bottom < r.right / frame_aspect ? r.bottom : (int)(r.right / frame_aspect);   /* the picture's height */
+}
 
 static int mouse_buttons_now(void)
 {
@@ -465,7 +469,7 @@ static LRESULT CALLBACK wndproc(HWND h, UINT m, WPARAM wp, LPARAM lp)
         if (wp == VK_RETURN && (lp & (1 << 29))) { if (!up) toggle_fullscreen(); return 0; }
         if (wp == VK_F4 && (lp & (1 << 29))) { quit_req = 1; return 0; }
         if (wp == VK_F12) { if (!up) screenshot_key(); return 0; }
-        if (wp == VK_F10) {                           /* widescreen -> original -> hi-res 4:3 -> */
+        if (wp == VK_F10) {                           /* widescreen -> HD -> original */
             if (!up) { cycle_view(); InvalidateRect(h, NULL, TRUE); }
             return 0;
         }
@@ -583,6 +587,12 @@ static SDL_Texture *tex;
 static int tex_w, tex_h;
 static SDL_AudioDeviceID adev;
 static SDL_GameController *pad;
+static int client_h(void)
+{
+    int w, h;
+    if (!ren || SDL_GetRendererOutputSize(ren, &w, &h)) return 200;
+    return h < w / frame_aspect ? h : (int)(w / frame_aspect);
+}
 
 /* SDL's scancodes are USB HID usages; the game wants the PC's set 1.
  * 0x100 marks an E0-prefixed key, as key_by_name does. */
@@ -727,8 +737,8 @@ static void sdl_open(void)
         fatal("SDL: %s", SDL_GetError());
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");    /* nearest neighbour */
     int s = g_opt.scale ? g_opt.scale : 3;
-    int w = wide_on && hires_on ? (int)(240 * s * wide_aspect) : 320 * s;
-    win = SDL_CreateWindow("Wing Commander",
+    int w = (320 + (hd_on == 2 ? 2 * wide_cols : 0)) * s;
+    win = SDL_CreateWindow("Stunts",
                            SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w, 240 * s,
                            SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI |
                            (g_opt.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0));
@@ -761,16 +771,13 @@ void host_audio(const int16_t *s, int frames)
 
 void host_init(void)
 {
-    if (g_opt.hires < 0) g_opt.hires = g_opt.headless ? 0 : 4;   /* on in a window */
-    hires_on = g_opt.hires > 0;
-    /* widescreen: on in a window unless --widescreen off; "W:H" or a ratio */
-    const char *ws = g_opt.wide ? g_opt.wide : g_opt.headless ? "off" : "16:9";
+    if (g_opt.hires < 0) g_opt.hires = g_opt.headless ? 0 : -1;   /* in a window: the window's size */
     double aw = 0, ah = 1;
-    if (sscanf(ws, "%lf:%lf", &aw, &ah) >= 1 && ah > 0) wide_aspect = aw / ah;
-    if (wide_aspect <= 4.0 / 3) wide_aspect = 0;
-    wide_on = wide_aspect > 0;
-    if (!wide_aspect) wide_aspect = 16.0 / 9;           /* what F10 turns on */
-    hires_set_wide(wide_on ? wide_aspect : 0);
+    if (g_opt.wide && sscanf(g_opt.wide, "%lf:%lf", &aw, &ah) >= 1 && ah > 0 && aw / ah > 4.0 / 3)
+        wide_cols = (int)(120 * aw / ah - 160 + 0.5);   /* 320 columns are 4:3 */
+    if (wide_cols > 160) wide_cols = 160;
+    hd_on = g_opt.hires == 0 ? 0 : wide_cols ? 2 : 1;
+    hd_set_wide(hd_on == 2 ? wide_cols : 0);
     keys_parse();
     route_parse();
     if (g_opt.record) rec_open();
@@ -781,13 +788,13 @@ void host_init(void)
 #ifdef _WIN32
     WNDCLASSA wc = {0};
     wc.lpfnWndProc = wndproc; wc.hInstance = GetModuleHandle(NULL);
-    wc.hCursor = LoadCursor(NULL, IDC_ARROW); wc.lpszClassName = "bstone";
+    wc.hCursor = LoadCursor(NULL, IDC_ARROW); wc.lpszClassName = "stunts";
     wc.hIcon = LoadIcon(GetModuleHandle(NULL), MAKEINTRESOURCE(1));
     RegisterClassA(&wc);
     int s = g_opt.scale ? g_opt.scale : 3;
-    RECT r = { 0, 0, wide_on && hires_on ? (int)(240 * s * wide_aspect) : 320 * s, 240 * s };
+    RECT r = { 0, 0, (320 + (hd_on == 2 ? 2 * wide_cols : 0)) * s, 240 * s };
     AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
-    wnd = CreateWindowA("bstone", "Wing Commander",
+    wnd = CreateWindowA("stunts", "Stunts",
                         WS_OVERLAPPEDWINDOW | WS_VISIBLE, CW_USEDEFAULT, CW_USEDEFAULT,
                         r.right - r.left, r.bottom - r.top, NULL, NULL, wc.hInstance, NULL);
     bmi.bmiHeader.biSize = sizeof bmi.bmiHeader;
@@ -806,7 +813,12 @@ void host_frame(void)
     route_due();
     uint64_t now = pit_now();
     shots_due(now);
-    { void hires_debug_pos(unsigned); hires_debug_pos((unsigned)(now * 1000 / PIT_HZ)); }
+    {   /* STUNTS_HD_BENCH=1 (headless): compose every 1/70 s as a window would, to time it */
+        static int bench = -1;
+        static uint64_t last_bench;
+        if (bench < 0) bench = getenv("STUNTS_HD_BENCH") != NULL;
+        if (bench && now - last_bench >= (uint64_t)(PIT_HZ / 70)) { last_bench = now; compose(); }
+    }
     if (g_opt.seconds > 0 && now >= (uint64_t)(g_opt.seconds * PIT_HZ)) dos_exit(0);
     if (rec_video) {
         uint64_t per = (uint64_t)(PIT_HZ / REC_FPS);

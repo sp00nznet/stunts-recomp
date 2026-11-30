@@ -51,11 +51,64 @@ lets you drive, but the game then wrecks your car early in the race.
 
 Options (the full list is at the top of [`src/main.c`](src/main.c)):
 `--scale N` window size, `--fullscreen` (Alt+Enter toggles), `--mute`,
-`-- /spc` for the PC speaker driver instead of AdLib. Close the window to quit.
+`--classic` the original 320x200 picture, `--hires N` the 3D view at N x
+320x200, `--widescreen 16:9` a wider 3D view, `-- /spc` for the PC speaker
+driver instead of AdLib. F10 cycles widescreen, HD and the original; F11 the
+display mode; F12 saves a screenshot. Close the window to quit.
+
+## What the remaster adds
+
+**The 3D world at your window's resolution.** Stunts draws its car, track,
+scenery and clouds as flat polygons at 320x200. In a window, every one of
+those polygons is drawn again, sharp, at the window's size. They come from
+the game's own 3D engine, in its painter order and its colours, with the
+screen positions taken from the projection *before* the game rounds them to
+whole pixels. The sky, the hills, the dashboard and every menu stay the
+game's own pixel art, scaled. Physics and gameplay are untouched: the game
+still renders its 320x200 frame, and `--classic` (or F10) shows exactly that.
+How it works: [docs/hd.md](docs/hd.md).
+
+The same frame, original (scaled) on the left and HD on the right, from
+headless runs (`--hires 4`, and `--hires 6` for the close-ups):
+
+![The opening straight: original left, HD right](docs/screenshots/race-sbs.png)
+
+![The windmill and the start ramp, close up](docs/screenshots/hd-closeup.png)
+
+![The attract replay's TV camera: original left, HD right](docs/screenshots/replay-sbs.png)
+
+![The car on the rooftop, close up](docs/screenshots/replay-closeup.png)
+
+The game's stippled surfaces (the bridge deck, the windmill's sails) keep
+their 8x2 dither at the game's pixel size. Thin shapes look as thin as the
+geometry says: the game's fill always adds a pixel to every span, so its
+windmill sails and wheels are fatter than in HD.
+
+Composing a 1920x1200 frame takes 3.9 ms (5.6 ms at 16:9) on one core of the
+test VM, and a frame is only composed when the game has drawn a new one, so
+HD runs at the game's own frame rate. Checked against the game's own frames
+over the opening straights and a minute of the attract replay
+([docs/hd.md](docs/hd.md#checking-it)), no polygon is missing or out of
+order.
+
+**Widescreen, opt-in.** `--widescreen 16:9` widens the camera's field of view
+(Hor+) before the game decides what to draw, so the track carries on past
+the old edges while the dashboard stays in the middle. The horizon hills are a
+320-pixel bitmap, so beyond the old edges they flatten into the plain horizon.
+
+![Widescreen 16:9](docs/screenshots/race-wide.png)
+
+**A Nintendo 3DS port?** Plausible, but on the New 3DS only. A headless race
+runs about 3.7 times faster than real time on one core of a modern x86 VM,
+so the lifted game needs roughly a quarter of such a core. The original 3DS
+(268 MHz ARM11) is several times short of that; the New 3DS (804 MHz) is
+about at the line, without HD. HD wouldn't matter there anyway: the top
+screen is 400x240, which is barely more than 320x200 (S = 1), so the 3DS
+would draw the classic picture.
 
 ## Status
 
-**v0.1.0, early alpha: it drives.** The intro, the main menu, car and
+**v0.1.0+, early alpha: it drives, in HD.** The intro, the main menu, car and
 opponent selection, the track menu and the track editor all work, and a race
 on the default track runs with the original 3D renderer and physics, under
 the keyboard, in the window.

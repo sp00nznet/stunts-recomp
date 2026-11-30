@@ -34,9 +34,9 @@ typedef struct {
     int scale;                /* window scale factor */
     int fullscreen;
     const char *display;      /* sharp | pixel | crt */
-    int hires;                /* hi-res renderer scale, 0 off, -1 default */
-    const char *route;        /* --route: the test autopilot (host.c) */
+    int hires;                /* HD 3D scale: 0 off (--classic), -1 the window's size */
     const char *wide;         /* widescreen aspect: "16:9", "21:9", "off"; NULL default */
+    const char *route;        /* --route: the test autopilot (host.c) */
     int realtime;             /* headless, but on the wall clock */
 } Options;
 extern Options g_opt;
@@ -76,15 +76,17 @@ int  vga_port_out(uint16_t port, uint8_t v);
 void vga_dac_set(int i, uint8_t r, uint8_t g, uint8_t b);
 void vga_dac_get(int i, uint8_t *r, uint8_t *g, uint8_t *b);
 void vga_compose(uint32_t *out, int *w, int *h);
-const uint8_t *vga_vram(void);
-const uint8_t *vga_owner(void);
-int vga_unchained(void);
-unsigned vga_scan_start(void);
-unsigned vga_row_bytes(void);
+void vga_indices(uint8_t (*px)[320], int rows);
+int vga_chained(void);
 uint32_t vga_color(int i);
-int vga_map_mask(void);
-void vga_hold(int on);
-extern int g_tick_hold, g_recomp_tick_budget;
+extern int g_recomp_tick_budget;
+
+/* hd3d.c: the 3D view at S x 320 by S x 200 (0: no 3D view on screen) */
+#define HD_MAX 8                      /* --hires 8: 2560x1600 at 4:3 */
+#define HD_FRAME_MAX (640 * HD_MAX * 200 * HD_MAX)   /* and up to 2:1 */
+int  hd_compose(uint32_t *out, int S, int *w, int *h);
+void hd_set_wide(int e);              /* widescreen: game columns added each side, 0 off */
+void hd_report(void);
 
 /* audio.c: OPL2 (opl.cpp), Sound Blaster DSP + 8237 DMA, PC speaker */
 void audio_init(void);

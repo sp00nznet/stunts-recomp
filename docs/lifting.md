@@ -79,3 +79,12 @@ holding the arrow keys, reading the car's position (16.16 tiles at DGROUP
 8E76/8E7E) and heading (8E8E, 1/1024 turns); `STUNTS_TELEMETRY=1` prints them
 every half second. The default track's opening straight has a narrow obstacle
 in the middle at column 13; driving either lane passes it.
+
+## 8. Finding the 3D engine
+
+The routines the HD renderer hooks were found by counting calls: a trace
+build (`-DBSTONE_TRACE=ON`) with `BSTONE_CALLS=66000-70000 BSTONE_COUNT=1`
+counts every lifted function entered in four seconds of driving. Per-frame
+routines are called 80 times, the projection about 15,000 times, and the
+polygon fill once per polygon drawn. Reading those few functions' assembly in
+the lifted C's comments gave the rest. [hd.md](hd.md) has the seam.

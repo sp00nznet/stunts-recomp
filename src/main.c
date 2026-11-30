@@ -1,9 +1,9 @@
 /*
  * main.c - boot the lifted game on the DOS machine.
  *
- *   wingcommander [options] [-- game arguments]
+ *   stunts [options] [-- game arguments]
  *
- *   --data DIR        the game's files (default: original/<game>)
+ *   --data DIR        the game's files (default: game)
  *   --save DIR        CONFIG and saved games (default: saves/<game>)
  *   --headless        no window, no audio device; time is deterministic
  *   --realtime        headless, but run on the wall clock
@@ -14,9 +14,11 @@
  *   --mute            silence
  *   --scale N         window size, multiples of 320x240 (default 3)
  *   --fullscreen      start fullscreen (Alt+Enter toggles)
- *   --hires N         hi-res 3D view at N x 320x200 (default 4 in a window, 0 headless; F10 toggles)
- *   --widescreen A    hi-res view widened to aspect A: 16:9, 21:9 or off (default 16:9
- *                     in a window, off headless; F10 cycles it, original, 4:3)
+ *   --hires N         the 3D view drawn at N x 320x200, 1-8 (default: the window's
+ *                     size; off headless). F10 toggles it
+ *   --classic         the original 320x200 picture only (--hires 0)
+ *   --widescreen A    HD with the 3D view widened (Hor+) to aspect A, e.g. 16:9
+ *                     or 21:9 (default off); F10 cycles it, HD 4:3, original
  *   --route "MS;go X,Y;use;..."  steer the player along waypoints (tests; see host.c)
  *   --display MODE    sharp (4:3, default), pixel (whole multiples) or crt (F11 cycles)
  *   --trace           log DOS calls to stderr
@@ -81,6 +83,7 @@ int main(int argc, char **argv)
         else if (!strcmp(a, "--realtime")) g_opt.realtime = 1;
         else if (!strcmp(a, "--display") && v) { g_opt.display = v; i++; }
         else if (!strcmp(a, "--hires") && v) { g_opt.hires = atoi(v); hires_set = 1; i++; }
+        else if (!strcmp(a, "--classic")) { g_opt.hires = 0; hires_set = 1; }
         else if (!strcmp(a, "--widescreen") && v) { g_opt.wide = v; i++; }
         else if (!strcmp(a, "--route") && v) { g_opt.route = v; i++; }
         else if (!strcmp(a, "--shot") && v) { shot = v; i++; }
@@ -112,8 +115,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "[dos] the program returned without exiting\n");
     }
     machine_report();
+    hd_report();
     if (g_opt.trace) {                  /* text screen at exit: where a Quit() message lands */
-        void hires_report(void); hires_report();
         for (int r = 0; r < 25; r++) {
             char line[81]; int n = 0;
             for (int x = 0; x < 80; x++) { uint8_t ch = g_cpu.mem[0xB8000 + (r * 80 + x) * 2]; line[n++] = ch >= 32 && ch < 127 ? ch : ' '; }

@@ -34,7 +34,6 @@
 
 CPU g_cpu;
 int g_recomp_tick_budget = 1;
-int g_tick_hold;                         /* no interrupts, no time: a widescreen side pass */
 
 /* ---- host clock ------------------------------------------------------------ */
 
@@ -436,7 +435,7 @@ void recomp_tick(CPU *cpu)
 {
     static int busy;
     g_recomp_tick_budget = 2000;
-    if (busy || g_tick_hold) return;
+    if (busy) return;
     busy = 1;
     polls++;
     virt_us += POLL_US;
@@ -508,13 +507,30 @@ void recomp_enter(const char *fn)
     static unsigned from, to;
     static const char *seen[8192];
     static int nseen;
-    if (!init) { init = 1; const char *e = getenv("BSTONE_CALLS"); if (!e || sscanf(e, "%u-%u", &from, &to) != 2) to = 0; }
+    static int count;                /* BSTONE_COUNT=1: count entries instead, printed at exit */
+    if (!init) { init = 1; const char *e = getenv("BSTONE_CALLS"); if (!e || sscanf(e, "%u-%u", &from, &to) != 2) to = 0;
+                 count = getenv("BSTONE_COUNT") != NULL; }
     if (!to) return;
     uint64_t ms = emu_us() / 1000;
     if (ms < from || ms >= to) return;
+    if (count) { void count_call(const char *); count_call(fn); return; }
     for (int i = 0; i < nseen; i++) if (seen[i] == fn) return;
     if (nseen < 8192) seen[nseen++] = fn;
     fprintf(stderr, "[call] %s\n", fn);
+}
+static const char *cnt_fn[4096];
+static unsigned cnt_n[4096];
+static void count_report(void)
+{
+    for (int i = 0; i < 4096; i++) if (cnt_fn[i]) fprintf(stderr, "[count] %u %s\n", cnt_n[i], cnt_fn[i]);
+}
+void count_call(const char *fn)
+{
+    static int reg;
+    if (!reg) { reg = 1; atexit(count_report); }
+    unsigned h = (unsigned)(((uintptr_t)fn >> 3) * 2654435761u) & 4095;
+    while (cnt_fn[h] && cnt_fn[h] != fn) h = (h + 1) & 4095;
+    cnt_fn[h] = fn; cnt_n[h]++;
 }
 void recomp_trace_dump(const char *why)
 {
