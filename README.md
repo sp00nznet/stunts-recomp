@@ -26,6 +26,37 @@ You need **your own copy** of Stunts 1.1 for DOS (the files `LOAD.EXE`,
 files). Nothing from the game is in this repository or downloaded for you;
 everything is built on your machine from your copy.
 
+### The installer
+
+1. Download `Stunts-Recomp-Installer-windows-x64.exe` from the
+   [latest release](https://github.com/sp00nznet/stunts-recomp/releases). It isn't
+   signed: if Windows SmartScreen asks, click **More info**, **Run anyway**.
+2. Choose the folder holding your copy (`LOAD.EXE` and the rest), then
+   **Build**. It downloads this repository and pcrecomp, installs Python, CMake,
+   Git and the Visual Studio Build Tools if they are missing, and runs the
+   setup script below with a progress bar.
+3. Click **Play**.
+
+It is [recomp-launcher](https://github.com/sp00nznet/recomp-launcher) with
+this repository's `launcher/launcher.json`; nothing of the game is in it.
+
+### The setup script
+
+1. Download this repository (the green **Code** button, then **Download ZIP**)
+   and unzip it somewhere with 1 GB free.
+2. Windows: double-click **`Setup.cmd`**. (`setup.sh` only says there is no
+   Linux or macOS build yet.)
+3. Play with the **`Stunts`** shortcut in that folder.
+
+The script checks for Python 3, CMake, git and the Visual Studio 2022 C++
+compiler and asks before installing any of them (`-Yes` answers yes to every
+install), fetches the pcrecomp toolkit (`main`) beside this folder, asks where
+your copy is (`Setup.cmd -GameDir D:\STUNTS` skips the question), copies it
+into `game\`, lifts, builds and runs the self-test. A rerun skips finished
+steps; if it stops, it says why, and the details are in `setup.log`.
+
+### By hand
+
 Prerequisites: Windows 10/11, Python 3.10+ with Pillow (tests only), CMake
 3.20+, Git, Visual Studio 2022 (or its Build Tools) with *Desktop development
 with C++*.
@@ -108,7 +139,7 @@ would draw the classic picture.
 
 ## Status
 
-**v0.1.0+, early alpha: it drives, in HD.** The intro, the main menu, car and
+**v0.1.0, early alpha: it drives, in HD.** The intro, the main menu, car and
 opponent selection, the track menu and the track editor all work, and a race
 on the default track runs with the original 3D renderer and physics, under
 the keyboard, in the window.

@@ -1,9 +1,19 @@
 # Changelog
 
-## Unreleased
+## [Unreleased]
+
+## [0.1.0] - 2026-12-04
 
 ### Added
 
+- Stunts 1.1 (DOS) lifted on pcrecomp's 16-bit path with its AdLib driver: the intro, the
+  menus, car and track selection, the track editor and a race on the default track, AdLib
+  music and effects through ymfm's OPL2, live keyboard input (`tools/livetest.py`).
+- `Setup.cmd` / `tools/setup.ps1`: checks and installs the tools (Python, CMake, Git, pcrecomp,
+  the Visual Studio 2022 C++ compiler), copies your Stunts into `game\`, lifts, builds, runs
+  the self-test and leaves a `Stunts` shortcut. `setup.sh` (Windows only for now),
+  `launcher/launcher.json` and the installer workflow (an installer on every push to `main`,
+  a release file on a `v*` tag).
 - **HD 3D** ([docs/hd.md](docs/hd.md)). The game's own polygons, lines,
   spheres and stipples are captured from its 3D engine in painter order and
   redrawn at the window's resolution (`--hires N`, 1-8; by default enough to

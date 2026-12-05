@@ -5,3 +5,4 @@ saves/
 /screenshots/
 *.log
 __pycache__/
+/*.lnk

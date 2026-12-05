@@ -1,0 +1,17 @@
+{
+  "title": "Stunts",
+  "repo": "sp00nznet/stunts-recomp",
+  "accent": "#d04a2a",
+  "note": {
+    "default": "The build takes about 10 minutes and under 1 GB. Python, CMake, Git and the Visual Studio Build Tools (about 2 GB) are installed if they are missing. Choose the folder holding your Stunts 1.1 for DOS (LOAD.EXE, EGA.CMN, MCGA.COD and the rest). Before the first race it asks for a word from the manual. Early: the menus, the track editor and races on the default track, in HD."
+  },
+  "game": {
+    "name": "Stunts 1.1 (DOS)",
+    "files": ["LOAD.EXE", "EGA.CMN", "MCGA.COD", "MCGA.DIF"]
+  },
+  "sources": [{ "repo": "sp00nznet/pcrecomp", "ref": "main", "dir": "pcrecomp" }],
+  "setup": {
+    "default": ["cmd", "/c", "Setup.cmd", "-Yes", "-GameDir", "{game}"]
+  },
+  "play": "Stunts.lnk"
+}
