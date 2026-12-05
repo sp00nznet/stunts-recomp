@@ -93,6 +93,13 @@ if (-not $pyargs) {
 }
 Say "  Python: $($pyargs -join ' ')"
 
+# The Visual Studio Build Tools carry a CMake of their own: use it if there is no other.
+if (-not (Have cmake)) {
+  $vsw = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+  $i = if (Test-Path $vsw) { & $vsw -latest -products * -property installationPath }
+  $c = "$i\Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin"
+  if ($i -and (Test-Path "$c\cmake.exe")) { $env:Path = "$c;$env:Path" }
+}
 if (-not (Have cmake)) {
   Say "  CMake is not installed. It configures the build."
   Winget 'CMake' 'Kitware.CMake' 'about 35 MB'
