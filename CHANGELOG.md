@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Fixed
+- AdLib music dropped notes: a note the driver ended and began again in one timer
+  interrupt reached the emulated chip as one held note, which died away. In the intro,
+  the menus and a race, 690 of 1,628 notes were lost; now none are.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added

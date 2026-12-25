@@ -16,7 +16,8 @@ Options g_opt;
 uint64_t host_us(void) { return 0; }
 void trace(const char *fmt, ...) { (void)fmt; }
 void fatal(const char *fmt, ...) { (void)fmt; abort(); }
-void host_audio(const int16_t *s, int frames) { (void)s; (void)frames; }
+static int loudest;
+void host_audio(const int16_t *s, int frames) { for (int i = 0; i < frames * 2; i++) if (abs(s[i]) > loudest) loudest = abs(s[i]); }
 uint64_t pit_now(void) { return 0; }
 uint64_t emu_us(void) { return 0; }
 
@@ -107,12 +108,30 @@ static void test_sound(void)
     assert((in(0x388) & 0xE0) == 0xC0);
 }
 
+static void opl(uint8_t reg, uint8_t v) { out(0x388, reg); out(0x389, v); }
+
+/* keys moved twice in one interrupt, where the clock stands still: a note that died away sounds again, a short one sounds */
+static void test_notes(void)
+{
+    opl(0x20, 0x01); opl(0x23, 0x01); opl(0x40, 0x3F); opl(0x43, 0x00);
+    opl(0x60, 0xF8); opl(0x63, 0xF8); opl(0x80, 0xFF); opl(0x83, 0xF2);
+    opl(0xA0, 0x44); opl(0xB0, 0x32);
+    loudest = 0; audio_advance(1193182); assert(loudest > 1000);
+    loudest = 0; audio_advance(2 * 1193182); assert(loudest < 50);
+    opl(0xB0, 0x12); opl(0xB0, 0x32);
+    loudest = 0; audio_advance(2 * 1193182 + 119318); assert(loudest > 1000);
+    opl(0xB0, 0x12); audio_advance(20 * 1193182);
+    opl(0xB0, 0x32); opl(0xB0, 0x12);
+    loudest = 0; audio_advance(20 * 1193182 + 119318); assert(loudest > 1000);
+}
+
 int main(void)
 {
     if (cpu_alloc_mem(&g_cpu) != 0) return 1;
     test_vga();
     test_x87();
     test_sound();
+    test_notes();
     puts("selftest: all passed");
     return 0;
 }
